@@ -126,6 +126,7 @@ Fcitx stores the trigger, snippets, and exclusions in `${XDG_CONFIG_HOME:-$HOME/
 - The command-menu design inspired Slimoji’s keyboard-first picker. [cmdk](https://github.com/dip/cmdk)
 - The input method provides inline suggestions, text insertion, and the emoji dictionary. [Fcitx 5](https://github.com/fcitx/fcitx5)
 - The desktop picker and preferences use Qt Widgets. Global shortcuts and desktop integration use KDE Frameworks. [Qt Widgets](https://doc.qt.io/qt-6/qtwidgets-index.html) · [KDE Frameworks](https://develop.kde.org/products/frameworks/)
+- OpenAI’s Codex and ChatGPT helped build, test, and document Slimoji. [Codex](https://openai.com/codex/) · [ChatGPT](https://chatgpt.com/)
 
 ## License
 
