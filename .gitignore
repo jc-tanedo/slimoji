@@ -1,0 +1,7 @@
+/build/
+/stage/
+/private/
+/.agents/
+/.aws/
+/.codex/
+/PORTING.md

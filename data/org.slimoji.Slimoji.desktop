@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Slimoji
+Comment=Browse emoji and manage text snippets
+Exec=slimoji
+Icon=face-smile
+Categories=Utility;
+Terminal=false
