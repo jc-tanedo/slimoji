@@ -32,7 +32,14 @@ Slimoji builds from source for **KDE Plasma on Wayland**.
 
    If you already have the dependencies, run `./install.sh --user` for a no-sudo install. On other distributions, use `./install.sh --help` to see the requirements, then run `./install.sh --user`.
 
-2. In **System Settings → Keyboard → Virtual Keyboard**, select **Fcitx 5**. Keep a **Keyboard** layout in your Fcitx input group. Sign out of Plasma and back in so Fcitx can load the new addon.
+2. In **System Settings → Keyboard → Virtual Keyboard**, select **Fcitx 5**. Keep a **Keyboard** layout in your Fcitx input group. Then reload Fcitx from the checkout:
+
+   ```sh
+   ./scripts/reload-fcitx.sh
+   ```
+
+   This restarts Fcitx through Plasma without logging you out or requiring sudo. If the refresh fails, sign out of Plasma and back in.
+
 3. Launch **Slimoji** from the app launcher to enable the tray icon and global shortcut. Try typing `:rocket` in a regular text field in Kate and press **Enter**.
 
 ## Use Slimoji
@@ -61,7 +68,7 @@ Slimoji excludes terminals, known IDEs, and known AI agent apps by default. You 
 <details>
 <summary>Typing a colon does nothing</summary>
 
-Try `:rocket` in Kate first. If it fails there, confirm **Fcitx 5** is selected as Plasma’s virtual keyboard and that you’ve signed out and back in since installation. Check that your Fcitx input group includes a keyboard layout.
+Try `:rocket` in Kate first. If it fails there, confirm **Fcitx 5** is selected as Plasma’s virtual keyboard and that your Fcitx input group includes a keyboard layout. Run `./scripts/reload-fcitx.sh` from the checkout to load the addon in the current session.
 
 If it works in Kate but fails in another app, check **Preferences → Inline exclusions** and confirm the app supports Fcitx input. You can always search and copy from the desktop picker.
 
@@ -91,11 +98,12 @@ In **Fcitx Configuration → Addons → Classic User Interface**, select **Slimo
 
 ## Update or uninstall
 
-To update a user install, quit Slimoji from its tray menu, then run these commands from your checkout. Sign out and back in to reload Fcitx and launch Slimoji again.
+To update a user install, quit Slimoji from its tray menu, then run these commands from your checkout. Launch Slimoji again after the refresh succeeds.
 
 ```sh
 git pull --ff-only
 ./install.sh --user
+./scripts/reload-fcitx.sh
 ```
 
 To uninstall, quit Slimoji, run `./uninstall.sh --user`, then sign out and back in. Your snippets and preferences are kept.

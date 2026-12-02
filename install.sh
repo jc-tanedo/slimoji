@@ -146,5 +146,5 @@ record_install_manifest "$manifest"
 
 printf 'Installed Slimoji in %s.\n' "$install_location"
 if [[ -z $destination ]]; then
-    printf 'Quit any running Slimoji. Sign out and back in to reload the Fcitx addon, then launch Slimoji.\n'
+    printf 'Quit any running Slimoji. On Plasma Wayland, run ./scripts/reload-fcitx.sh from the checkout, then launch Slimoji.\n'
 fi
