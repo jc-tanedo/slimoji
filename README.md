@@ -53,6 +53,7 @@ Slimoji builds from source for **KDE Plasma on Wayland**.
 ## Use Slimoji
 
 - **Insert as you type.** Type `:` and a name, use **↑** or **↓** to select a suggestion, then press **Enter** or **Tab**. Press **Esc** to keep what you typed. Typing an exact shortcut with a closing colon, like `:rocket:`, also inserts it.
+- **Search by meaning.** Related keywords work in both pickers. Try `:look` or `:stare` for 👀, `:flame` for 🔥, or `:mind-blown` for 🤯.
 - **Search and copy.** Press **Ctrl+Alt+E** while Slimoji is running. It opens inline suggestions in a compatible text field or opens the desktop picker. To open the desktop picker directly, choose **Open Slimoji** from the tray. Press **Enter** on a desktop result to copy it, then paste it where you need it.
 - **Save a snippet.** In the desktop picker, choose **My shortcuts → New shortcut**. Name a snippet `sig` and type `:sig:` to insert it later. You can save an emoji alias the same way.
 

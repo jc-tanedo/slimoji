@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <map>
+#include <ranges>
 #include <set>
 #include <string>
 #include <string_view>
@@ -87,15 +88,53 @@ std::string_view shortApplicationId(std::string_view value) {
 struct Entry {
     std::string name;
     std::string text;
+    std::string_view keywords{};
 };
 
 const std::array<Entry, 16> common{{
-    {"smile", "😄"}, {"heart", "❤️"}, {"joy", "😂"}, {"thumbsup", "👍"},
-    {"+1", "👍"}, {"thumbs-up", "👍"}, {"rocket", "🚀"}, {"fire", "🔥"},
-    {"wave", "👋"}, {"tada", "🎉"}, {"thinking", "🤔"}, {"eyes", "👀"},
-    {"sparkles", "✨"}, {"check", "✅"}, {"shrug", "¯\\_(ツ)_/¯"},
+    {"smile", "😄", "happy cheerful grin pleased"},
+    {"heart", "❤️", "love affection adore romance"},
+    {"joy", "😂", "laugh laughing funny hilarious lol lmao"},
+    {"thumbsup", "👍", "approve agree good-job nice like"},
+    {"+1", "👍"}, {"thumbs-up", "👍"},
+    {"rocket", "🚀", "launch liftoff blastoff spaceship deploy"},
+    {"fire", "🔥", "flame flames lit burn burning hype"},
+    {"wave", "👋", "hi hello hey goodbye bye welcome"},
+    {"tada", "🎉", "party celebrate celebration congrats congratulations hooray"},
+    {"thinking", "🤔", "hmm wonder wondering ponder consider unsure"},
+    {"eyes", "👀", "look looking stare staring gaze watch watching see seeing peek peeking side-eye "
+                 "notice observe eyeballs attention curious curiosity"},
+    {"sparkles", "✨", "shine shiny glitter magic sparkle"},
+    {"check", "✅", "done complete correct success passed verified"},
+    {"shrug", "¯\\_(ツ)_/¯", "whatever dunno indifferent"},
     {"table-flip", "(╯°□°)╯︵ ┻━┻"},
 }};
+
+// Add search terms for popular reactions beyond the default suggestions.
+const Entry relatedEmoji[] = {
+    {"loudly-crying-face", "😭", "sob sobbing crying bawl tears devastated"},
+    {"face-with-peeking-eye", "🫣", "peek peeking hide hiding embarrassed"},
+    {"smiling-face-with-heart-eyes", "😍", "adore crush infatuated heart-eyes"},
+    {"rolling-on-the-floor-laughing", "🤣", "rofl lmfao hilarious hysterical"},
+    {"face-with-rolling-eyes", "🙄", "eyeroll eye-roll annoyed annoyed-at unimpressed"},
+    {"facepalm", "🤦", "face-palm fail frustrated embarrassed seriously"},
+    {"exploding-head", "🤯", "mind-blown mindblown stunned amazed shocking"},
+    {"skull", "💀", "dead dying rip im-dead"},
+    {"smiling-face-with-sunglasses", "😎", "cool chill stylish sunglasses"},
+    {"saluting-face", "🫡", "salute respect understood roger"},
+    {"clapping-hands", "👏", "applause bravo well-done well-played"},
+    {"folded-hands", "🙏", "please thanks thank-you grateful appreciate prayer"},
+    {"raising-hands", "🙌", "hooray yay victory praise celebrate"},
+    {"handshake", "🤝", "deal agreed agreement partnership teamwork"},
+    {"hundred-points", "💯", "perfect nailed-it one-hundred full-marks"},
+    {"light-bulb", "💡", "idea brainstorm inspiration eureka tip"},
+    {"warning", "⚠️", "caution beware alert heads-up hazard"},
+    {"hourglass-not-done", "⏳", "wait waiting pending loading patience"},
+    {"speech-balloon", "💬", "chat message talk comment conversation"},
+    {"zzz", "💤", "sleep snooze tired sleepy nap"},
+    {"sun", "☀️", "sunny sunshine daylight"},
+    {"hot-beverage", "☕", "coffee caffeine espresso latte tea"},
+};
 
 bool queryCharacter(uint32_t character) {
     return (character >= 'a' && character <= 'z') ||
@@ -119,16 +158,32 @@ std::string searchKey(std::string text) {
     return text;
 }
 
-int matchRank(const std::string &name, const std::string &query) {
+enum class SearchRank { ExactName, ExactText, Keyword, Prefix, WordPrefix, KeywordPrefix, Substring, None };
+
+SearchRank nameRank(std::string_view name, std::string_view query, std::string_view wordPrefix) {
     if (name == query)
-        return 0;
+        return SearchRank::ExactName;
     if (name.starts_with(query))
-        return 1;
-    if (name.find("-" + query) != std::string::npos)
-        return 2;
+        return SearchRank::Prefix;
+    if (name.find(wordPrefix) != std::string::npos)
+        return SearchRank::WordPrefix;
     if (name.find(query) != std::string::npos)
-        return 3;
-    return 4;
+        return SearchRank::Substring;
+    return SearchRank::None;
+}
+
+SearchRank keywordRank(std::string_view keywords, std::string_view query) {
+    if (keywords.empty() || query.empty())
+        return SearchRank::None;
+    auto rank = SearchRank::None;
+    for (const auto word : keywords | std::views::split(' ')) {
+        const std::string_view keyword(word.begin(), word.end());
+        if (keyword == query)
+            return SearchRank::Keyword;
+        if (query.size() >= 2 && keyword.starts_with(query))
+            rank = SearchRank::KeywordPrefix;
+    }
+    return rank;
 }
 
 class Composition : public InputContextProperty {
@@ -382,8 +437,10 @@ private:
         if (const auto entry = std::ranges::find(common, name, &Entry::name); entry != common.end())
             return &entry->text;
         loadCatalog();
-        const auto entry = std::ranges::find(catalog_, name, &Entry::name);
-        return entry == catalog_.end() ? nullptr : &entry->text;
+        if (const auto entry = std::ranges::find(catalog_, name, &Entry::name); entry != catalog_.end())
+            return &entry->text;
+        const auto related = std::ranges::find(relatedEmoji, name, &Entry::name);
+        return related == std::end(relatedEmoji) ? nullptr : &related->text;
     }
 
     std::vector<Entry> find(const std::string &query, size_t limit) {
@@ -392,22 +449,32 @@ private:
         loadCatalog();
 
         const auto key = searchKey(query);
-        std::array<std::vector<const Entry *>, 4> ranked;
+        const auto wordPrefix = "-" + key;
+        std::array<std::vector<const Entry *>, static_cast<size_t>(SearchRank::None)> ranked;
         std::vector<Entry> custom;
         custom.reserve(snippets_.size());
         for (const auto &[name, text] : snippets_)
             custom.push_back({name, text});
-        auto add = [&](const Entry &entry) {
-            const auto rank = entry.text == query ? 0 : matchRank(entry.name, key);
-            if (rank < static_cast<int>(ranked.size()))
-                ranked[rank].push_back(&entry);
+        auto add = [&](const Entry &entry, SearchRank rank) {
+            if (rank != SearchRank::None)
+                ranked[static_cast<size_t>(rank)].push_back(&entry);
+        };
+        auto addName = [&](const Entry &entry) {
+            auto rank = nameRank(entry.name, key, wordPrefix);
+            if (entry.text == query)
+                rank = std::min(rank, SearchRank::ExactText);
+            add(entry, std::min(rank, keywordRank(entry.keywords, key)));
         };
         for (const auto &entry : custom)
-            add(entry);
+            addName(entry);
         for (const auto &entry : common)
-            add(entry);
+            addName(entry);
         for (const auto &entry : catalog_)
-            add(entry);
+            addName(entry);
+        if (!key.empty()) {
+            for (const auto &entry : relatedEmoji)
+                addName(entry);
+        }
 
         std::vector<Entry> output;
         std::set<std::string_view> seen;
