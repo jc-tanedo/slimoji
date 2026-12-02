@@ -1,8 +1,22 @@
-# Slimoji
+<h1 align="center">Slimoji</h1>
 
-Type `:rocket` and press **Enter** to insert 🚀 without leaving your text field. Slimoji brings emoji, symbols, and reusable text snippets to KDE Plasma on Wayland. It uses Fcitx 5 for inline suggestions and works offline.
+<p align="center">
+  <strong>Emoji, symbols, and text shortcuts as you type</strong><br>
+  For KDE Plasma on Wayland · Powered by Fcitx 5 · Works offline
+</p>
 
-![Slimoji’s desktop picker showing emoji results for “heart”](docs/screenshots/desktop-picker.png)
+<p align="center">Try <code>:rocket</code> + <kbd>Enter</kbd> → 🚀</p>
+
+<p align="center">
+  <a href="#get-started">Get started</a> ·
+  <a href="#use-slimoji">Usage</a> ·
+  <a href="#troubleshooting">Troubleshooting</a> ·
+  <a href="#credits">Credits</a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/desktop-picker.png" width="580" alt="Slimoji’s desktop picker showing emoji results for heart">
+</p>
 
 ## Get started
 
@@ -105,6 +119,13 @@ Use `./install.sh` and `./uninstall.sh` without `--user` for a system-wide insta
 Fcitx stores the trigger, snippets, and exclusions in `${XDG_CONFIG_HOME:-$HOME/.config}/fcitx5/conf/slimoji.conf`. KDE stores the global shortcut with its other shortcuts.
 
 </details>
+
+## Credits
+
+- Matthew Palmer’s macOS app inspired Slimoji’s colon-triggered emoji and snippet workflow. [Rocket](https://matthewpalmer.net/rocket/)
+- The command-menu design inspired Slimoji’s keyboard-first picker. [cmdk](https://github.com/dip/cmdk)
+- The input method provides inline suggestions, text insertion, and the emoji dictionary. [Fcitx 5](https://github.com/fcitx/fcitx5)
+- The desktop picker and preferences use Qt Widgets. Global shortcuts and desktop integration use KDE Frameworks. [Qt Widgets](https://doc.qt.io/qt-6/qtwidgets-index.html) · [KDE Frameworks](https://develop.kde.org/products/frameworks/)
 
 ## License
 
