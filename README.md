@@ -14,9 +14,9 @@
   <a href="#credits">Credits</a>
 </p>
 
-<p align="center">
-  <img src="docs/screenshots/desktop-picker.gif" width="580" alt="The Slimoji picker updates its emoji suggestions as heart, fire, and rocket are typed">
-</p>
+| Desktop picker | Inline picker |
+| :---: | :---: |
+| <img src="docs/screenshots/desktop-picker.gif" width="360" alt="The desktop picker updates its emoji suggestions as heart, fire, and rocket are typed"> | <img src="docs/screenshots/inline-picker.gif" width="360" alt="Inline suggestions appear beside the cursor and insert heart, fire, and rocket into a note"> |
 
 ## Get started
 
@@ -55,8 +55,6 @@ Slimoji builds from source for **KDE Plasma on Wayland**.
 - **Insert as you type.** Type `:` and a name, use **↑** or **↓** to select a suggestion, then press **Enter** or **Tab**. Press **Esc** to keep what you typed. Typing an exact shortcut with a closing colon, like `:rocket:`, also inserts it.
 - **Search and copy.** Press **Ctrl+Alt+E** while Slimoji is running. It opens inline suggestions in a compatible text field or opens the desktop picker. To open the desktop picker directly, choose **Open Slimoji** from the tray. Press **Enter** on a desktop result to copy it, then paste it where you need it.
 - **Save a snippet.** In the desktop picker, choose **My shortcuts → New shortcut**. Name a snippet `sig` and type `:sig:` to insert it later. You can save an emoji alias the same way.
-
-![Slimoji’s Fcitx popup suggesting the rocket emoji next to the text cursor](docs/screenshots/inline-picker.png)
 
 ## Preferences
 
