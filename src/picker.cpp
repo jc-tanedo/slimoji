@@ -1,22 +1,19 @@
+#include "addon-client.h"
+#include "preferences-dialog.h"
+
 #include <KDBusService>
 #include <KGlobalAccel>
 #include <KWindowSystem>
 
 #include <QAction>
 #include <QApplication>
-#include <QCheckBox>
 #include <QClipboard>
 #include <QCloseEvent>
-#include <QDBusArgument>
-#include <QDBusConnection>
-#include <QDBusMessage>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QFontDatabase>
 #include <QFrame>
-#include <QGroupBox>
-#include <QKeySequenceEdit>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
@@ -31,6 +28,7 @@
 #include <QToolButton>
 #include <QTextBoundaryFinder>
 #include <QTimer>
+#include <utility>
 
 namespace {
 
@@ -124,21 +122,6 @@ public:
     }
 };
 
-QDBusMessage call(const QString &method, const QVariantList &arguments = {}) {
-    auto message = QDBusMessage::createMethodCall(
-        "org.fcitx.Fcitx5", "/slimoji", "org.slimoji.Slimoji", method);
-    message.setArguments(arguments);
-    return QDBusConnection::sessionBus().call(message, QDBus::Block, 1200);
-}
-
-QString transportError(const QDBusMessage &reply) {
-    if (reply.errorName() == "org.freedesktop.DBus.Error.ServiceUnknown" ||
-        reply.errorName() == "org.freedesktop.DBus.Error.UnknownObject" ||
-        reply.errorName() == "org.freedesktop.DBus.Error.UnknownMethod")
-        return "Start Fcitx 5 with the Slimoji addon, then choose Refresh.";
-    return reply.errorMessage();
-}
-
 class Picker : public QWidget {
 public:
     Picker() {
@@ -164,13 +147,7 @@ public:
         pickerAction_.setObjectName("OpenPicker");
         pickerAction_.setProperty("componentName", QApplication::desktopFileName());
         pickerAction_.setText("Open Slimoji");
-        connect(&pickerAction_, &QAction::triggered, this, [this] {
-            if (QApplication::activeModalWidget())
-                return;
-            if (!isActiveWindow() && call("OpenInlinePicker").arguments().value(0).toBool())
-                return;
-            showPicker();
-        });
+        connect(&pickerAction_, &QAction::triggered, this, &Picker::openFromShortcut);
         auto *accelerator = KGlobalAccel::self();
         accelerator->setDefaultShortcut(&pickerAction_, {defaultPickerShortcut});
         accelerator->setShortcut(&pickerAction_, {defaultPickerShortcut});
@@ -206,145 +183,41 @@ protected:
     }
 
 private:
-    QString refreshTriggerKey() {
-        const auto reply = call("TriggerKey");
-        if (reply.type() == QDBusMessage::ErrorMessage)
-            return transportError(reply);
-        triggerKey_ = reply.arguments().value(0).toString();
-        return {};
+    void openFromShortcut() {
+        if (QApplication::activeModalWidget() || openingInline_)
+            return;
+        if (isActiveWindow()) {
+            showPicker();
+            return;
+        }
+        openingInline_ = true;
+        addon_.openInlinePicker(this, [this](bool opened) {
+            openingInline_ = false;
+            if (!opened && !QApplication::activeModalWidget())
+                showPicker();
+        });
     }
 
-    bool setPickerShortcut(const QKeySequence &shortcut) {
-        auto *accelerator = KGlobalAccel::self();
-        const auto shortcuts = shortcut.isEmpty() ? QList<QKeySequence>() : QList{shortcut};
-        return accelerator->setShortcut(&pickerAction_, shortcuts, KGlobalAccel::NoAutoloading) &&
-               accelerator->shortcut(&pickerAction_) == shortcuts;
+    void refreshTriggerKey() {
+        const auto requestId = ++triggerRequestId_;
+        addon_.triggerKey(this, [this, requestId](const QString &trigger) {
+            if (requestId != triggerRequestId_ || trigger.isEmpty() || trigger == triggerKey_)
+                return;
+            triggerKey_ = trigger;
+            refreshCurrent();
+        });
     }
 
     void openPreferences() {
         if (QApplication::activeModalWidget())
             return;
-        QDialog dialog(this);
-        dialog.setWindowTitle("Slimoji Preferences");
-        auto *form = new QFormLayout(&dialog);
-        const auto inlineReply = call("InlinePreferences");
-        const auto inlineValues = inlineReply.arguments();
-        const bool inlineAvailable = inlineReply.type() == QDBusMessage::ReplyMessage &&
-                                     inlineValues.size() == 5;
-        if (inlineAvailable)
-            triggerKey_ = inlineValues[0].toString();
-        auto *trigger = new QLineEdit(triggerKey_);
-        trigger->setMaxLength(1);
-        trigger->setAttribute(Qt::WA_InputMethodEnabled, false);
-        trigger->setEnabled(inlineAvailable);
-        form->addRow("&Trigger key", trigger);
-        auto *triggerHelp = new QLabel(inlineAvailable
-            ? "Type a punctuation character to start or finish an inline shortcut."
-            : "Start Fcitx with the updated Slimoji addon to edit inline preferences.");
-        triggerHelp->setWordWrap(true);
-        form->addRow(triggerHelp);
-        const auto shortcut = [this] {
-            return KGlobalAccel::self()->shortcut(&pickerAction_).value(0);
-        };
-        auto *keys = new QKeySequenceEdit(shortcut());
-        keys->setMaximumSequenceLength(1);
-        keys->setClearButtonEnabled(true);
-        form->addRow("&Picker shortcut", keys);
-        auto *keyHelp = new QLabel("Opens suggestions in the focused text field, or opens the picker window.");
-        keyHelp->setWordWrap(true);
-        form->addRow(keyHelp);
-
-        auto *exclusions = new QGroupBox("Inline exclusions");
-        auto *exclusionLayout = new QVBoxLayout(exclusions);
-        auto *terminals = new QCheckBox("Terminal apps and fields");
-        auto *ides = new QCheckBox("IDEs and code editors");
-        auto *agents = new QCheckBox("AI agent apps and harnesses");
-        terminals->setToolTip("Includes Konsole, Kitty, and other known terminals.");
-        ides->setToolTip("Includes VS Code, JetBrains IDEs, Cursor, and Zed.");
-        agents->setToolTip("Includes ChatGPT/Codex, Claude, and OpenCode.");
-        terminals->setChecked(!inlineAvailable || inlineValues[1].toBool());
-        ides->setChecked(!inlineAvailable || inlineValues[2].toBool());
-        agents->setChecked(!inlineAvailable || inlineValues[3].toBool());
-        exclusionLayout->addWidget(terminals);
-        exclusionLayout->addWidget(ides);
-        exclusionLayout->addWidget(agents);
-        auto *appsLabel = new QLabel("Additional &application IDs");
-        auto *apps = new QPlainTextEdit(inlineValues.value(4).toStringList().join('\n'));
-        apps->setPlaceholderText("One per line, for example org.kde.konsole");
-        apps->setAccessibleName("Additional excluded application IDs");
-        apps->setTabChangesFocus(true);
-        apps->setMaximumHeight(apps->fontMetrics().lineSpacing() * 4 + 12);
-        appsLabel->setBuddy(apps);
-        exclusionLayout->addWidget(appsLabel);
-        exclusionLayout->addWidget(apps);
-        exclusions->setEnabled(inlineAvailable);
-        form->addRow(exclusions);
-
-        auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel |
-                                             QDialogButtonBox::RestoreDefaults);
-        form->addRow(buttons);
-        auto *error = new QLabel;
-        error->setWordWrap(true);
-        error->setVisible(false);
-        form->addRow(error);
-        connect(buttons->button(QDialogButtonBox::RestoreDefaults), &QPushButton::clicked,
-                &dialog, [=] {
-                    if (inlineAvailable) {
-                        trigger->setText(":");
-                        terminals->setChecked(true);
-                        ides->setChecked(true);
-                        agents->setChecked(true);
-                        apps->clear();
-                    }
-                    keys->setKeySequence(defaultPickerShortcut);
-                });
-        connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-        connect(buttons, &QDialogButtonBox::accepted, &dialog, [&] {
-            const auto requested = keys->keySequence();
-            const auto previous = shortcut();
-            auto report = [error](const QString &message) {
-                error->setText(message);
-                error->show();
-            };
-            if (!requested.isEmpty() &&
-                !(requested[0].keyboardModifiers() & (Qt::ControlModifier | Qt::AltModifier |
-                                                     Qt::MetaModifier))) {
-                report("Include Ctrl, Alt, or Meta in the picker shortcut.");
-                return;
-            }
-            if (requested != previous) {
-                if (!requested.isEmpty() && !KGlobalAccel::isGlobalShortcutAvailable(
-                                                requested, QApplication::desktopFileName())) {
-                    report("KDE is already using that shortcut. Choose another.");
-                    return;
-                }
-                if (!setPickerShortcut(requested)) {
-                    setPickerShortcut(previous);
-                    report("KDE could not register the picker shortcut.");
-                    return;
-                }
-            }
-            if (inlineAvailable) {
-                const auto ids = apps->toPlainText().split('\n', Qt::SkipEmptyParts);
-                const auto reply = call("SetInlinePreferences", {trigger->text(), terminals->isChecked(),
-                    ides->isChecked(), agents->isChecked(), ids});
-                const auto message = reply.type() == QDBusMessage::ErrorMessage
-                    ? transportError(reply) : reply.arguments().value(0).toString();
-                if (!message.isEmpty()) {
-                    if (requested != previous && !setPickerShortcut(previous)) {
-                        report(message + " KDE could not restore the previous picker shortcut.");
-                    } else {
-                        report(message);
-                    }
-                    return;
-                }
-                triggerKey_ = trigger->text();
-            }
-            dialog.accept();
-        });
-        dialog.resize(430, dialog.sizeHint().height());
-        if (dialog.exec() == QDialog::Accepted && isVisible())
-            refreshCurrent();
+        slimoji::PreferencesDialog dialog(this, addon_, pickerAction_, defaultPickerShortcut, triggerKey_);
+        if (dialog.exec() == QDialog::Accepted) {
+            ++triggerRequestId_;
+            triggerKey_ = dialog.savedTrigger();
+            if (isVisible())
+                refreshCurrent();
+        }
     }
 
     QToolButton *toolButton(const QString &label, const QString &icon, QWidget *parent) {
@@ -510,11 +383,21 @@ private:
         statusTimer_.setSingleShot(true);
         connect(&debounce_, &QTimer::timeout, this, [this] { refreshCurrent(); });
         connect(&statusTimer_, &QTimer::timeout, status_, &QLabel::clear);
-        connect(query_, &QLineEdit::textChanged, this, [this] { debounce_.start(); });
+        connect(query_, &QLineEdit::textChanged, this, [this] {
+            ++searchRequestId_;
+            resetPendingSelection();
+            resultsPending_ = true;
+            results_->clear();
+            debounce_.start();
+        });
         connect(query_, &QLineEdit::returnPressed, this, [this] {
+            if (!resultsPending_) {
+                copySelection();
+                return;
+            }
+            copyWhenReady_ = true;
             if (debounce_.isActive())
                 refreshCurrent();
-            copySelection();
         });
         connect(results_, &QListWidget::itemActivated, this, [this] { copySelection(); });
         connect(results_, &QListWidget::currentItemChanged, this, [this](QListWidgetItem *item) {
@@ -553,18 +436,20 @@ private:
             auto *move = new QShortcut(QKeySequence(key), query_);
             move->setContext(Qt::WidgetShortcut);
             connect(move, &QShortcut::activated, this, [this, key] {
+                const int step = key == Qt::Key_Down ? 1 : -1;
+                if (!resultsPending_) {
+                    moveSelection(step);
+                    return;
+                }
+                pendingSteps_ += step;
                 if (debounce_.isActive())
                     refreshCurrent();
-                const int total = results_->count();
-                if (total) {
-                    const int next = results_->currentRow() + (key == Qt::Key_Down ? 1 : -1);
-                    results_->setCurrentRow((next + total) % total);
-                }
             });
         }
     }
 
     void setSavedScope(bool saved) {
+        resetPendingSelection();
         savedScope_->setChecked(saved);
         browseScope_->setChecked(!saved);
         query_->setAccessibleName(saved ? "Search saved shortcuts" : "Search emoji and snippets");
@@ -589,21 +474,45 @@ private:
         const bool saved = savedScope_->isChecked();
         const auto query = query_->text().trimmed();
         section_->setText(saved ? "Saved shortcuts" : (query.isEmpty() ? "Suggestions" : "Results"));
-        auto reply = saved ? call("Snippets") : call("Search", {query});
+        const auto requestId = ++searchRequestId_;
+        resultsPending_ = true;
         results_->clear();
-        if (reply.type() == QDBusMessage::ErrorMessage || reply.signature() != "a(ss)") {
-            showEmpty(reply.type() == QDBusMessage::ErrorMessage ? transportError(reply)
-                                                                : "Could not read the results.");
-            return;
+        showEmpty("Searching…");
+        auto onResults = [this, requestId, saved, query](const QList<slimoji::SearchResult> &rows,
+                                                        const QString &error) {
+            if (requestId != searchRequestId_)
+                return;
+            resultsPending_ = false;
+            if (error.isEmpty())
+                displayResults(rows, query, saved);
+            else
+                showEmpty(error);
+            moveSelection(pendingSteps_);
+            if (copyWhenReady_)
+                copySelection();
+            resetPendingSelection();
+        };
+        if (saved)
+            addon_.snippets(this, std::move(onResults));
+        else
+            addon_.search(this, query, std::move(onResults));
+    }
+
+    void moveSelection(int step) {
+        const int total = results_->count();
+        if (total && step) {
+            const int next = results_->currentRow() + step % total;
+            results_->setCurrentRow((next + total) % total);
         }
-        const auto rows = qvariant_cast<QDBusArgument>(reply.arguments().value(0));
-        rows.beginArray();
-        while (!rows.atEnd()) {
-            QString name;
-            QString text;
-            rows.beginStructure();
-            rows >> name >> text;
-            rows.endStructure();
+    }
+
+    void resetPendingSelection() {
+        pendingSteps_ = 0;
+        copyWhenReady_ = false;
+    }
+
+    void displayResults(const QList<slimoji::SearchResult> &rows, const QString &query, bool saved) {
+        for (const auto &[name, text] : rows) {
             const auto shortcut = triggerKey_ + name;
             if (saved && !shortcut.contains(query, Qt::CaseInsensitive) &&
                 !text.contains(query, Qt::CaseInsensitive))
@@ -623,7 +532,6 @@ private:
             if (!trimmed.isEmpty() && boundary.toNextBoundary() == trimmed.size())
                 item->setData(ResultGlyphRole, trimmed);
         }
-        rows.endArray();
 
         if (results_->count()) {
             showEmpty({});
@@ -665,9 +573,7 @@ private:
         }
         connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
         connect(buttons, &QDialogButtonBox::accepted, &dialog, [&] {
-            auto reply = call("SaveSnippet", {oldName, name->text().trimmed(), text->toPlainText()});
-            const auto error = reply.type() == QDBusMessage::ErrorMessage
-                ? transportError(reply) : reply.arguments().value(0).toString();
+            const auto error = addon_.saveSnippet(oldName, name->text().trimmed(), text->toPlainText());
             if (error.isEmpty())
                 dialog.accept();
             else
@@ -682,14 +588,12 @@ private:
         auto *item = results_->currentItem();
         if (!item)
             return;
-        const auto name = item->data(ResultNameRole);
+        const auto name = item->data(ResultNameRole).toString();
         const auto shortcut = item->data(ResultShortcutRole).toString();
         if (QMessageBox::question(this, "Delete shortcut",
                                   "Delete " + shortcut + "?") != QMessageBox::Yes)
             return;
-        auto reply = call("DeleteSnippet", {name});
-        const auto error = reply.type() == QDBusMessage::ErrorMessage
-            ? transportError(reply) : reply.arguments().value(0).toString();
+        const auto error = addon_.deleteSnippet(name);
         if (error.isEmpty())
             refreshCurrent();
         else
@@ -709,7 +613,14 @@ private:
     QLabel *status_;
     QTimer debounce_;
     QTimer statusTimer_;
+    slimoji::AddonClient addon_;
     QString triggerKey_ = ":";
+    quint64 triggerRequestId_ = 0;
+    quint64 searchRequestId_ = 0;
+    int pendingSteps_ = 0;
+    bool resultsPending_ = false;
+    bool copyWhenReady_ = false;
+    bool openingInline_ = false;
     QMenu trayMenu_;
     QSystemTrayIcon tray_;
     QAction pickerAction_;

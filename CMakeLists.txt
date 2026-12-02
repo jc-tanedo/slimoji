@@ -20,7 +20,7 @@ target_link_libraries(slimoji-addon PRIVATE
 target_compile_options(slimoji-addon PRIVATE -Wall -Wextra -Wpedantic)
 set_target_properties(slimoji-addon PROPERTIES OUTPUT_NAME slimoji CXX_VISIBILITY_PRESET hidden)
 
-add_executable(slimoji src/picker.cpp)
+add_executable(slimoji src/picker.cpp src/addon-client.cpp src/preferences-dialog.cpp)
 target_link_libraries(slimoji PRIVATE Qt6::Widgets Qt6::DBus
     KF6::GlobalAccel KF6::DBusAddons KF6::WindowSystem)
 target_compile_options(slimoji PRIVATE -Wall -Wextra -Wpedantic)
@@ -30,9 +30,7 @@ file(RELATIVE_PATH fcitx_data_dir "${FCITX_INSTALL_PREFIX}" "${FCITX_INSTALL_PKG
 install(TARGETS slimoji-addon LIBRARY DESTINATION "${addon_dir}")
 install(TARGETS slimoji RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(FILES data/slimoji.conf DESTINATION "${fcitx_data_dir}/addon")
-install(FILES data/inline-theme/theme.conf data/inline-theme/panel.png
-    data/inline-theme/selection.png data/inline-theme/previous.png
-    data/inline-theme/next.png data/inline-theme/checked.png
-    data/inline-theme/submenu.png
+file(GLOB theme_images CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/data/inline-theme/*.png")
+install(FILES data/inline-theme/theme.conf ${theme_images}
     DESTINATION "${fcitx_data_dir}/themes/slimoji-command")
 install(FILES data/org.slimoji.Slimoji.desktop DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")

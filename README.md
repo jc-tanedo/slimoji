@@ -31,7 +31,7 @@ On Arch Linux, install Git, the build tools, and the desktop and input-method pa
 sudo pacman -S --needed git base-devel cmake qt6-base qt6-wayland kglobalaccel kdbusaddons kwindowsystem fcitx5 fcitx5-configtool fcitx5-qt
 ```
 
-On other distributions, install Git, a C++20 compiler, CMake 3.22+, Qt 6.5+ with Widgets and D-Bus, KDE Frameworks 6 GlobalAccel, DBusAddons and WindowSystem, and Fcitx 5.1.9+ with development files and the English emoji dictionary. You’ll also need the Fcitx frontend for the apps you want to type in.
+On other distributions, install Git, Bash, `flock` (from util-linux), a C++20 compiler, CMake 3.22+, Qt 6.5+ with Widgets and D-Bus, KDE Frameworks 6 GlobalAccel, DBusAddons and WindowSystem, and Fcitx 5.1.9+ with development files and the English emoji dictionary. You’ll also need the Fcitx frontend for the apps you want to type in.
 
 </details>
 

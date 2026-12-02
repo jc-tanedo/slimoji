@@ -21,9 +21,7 @@ DESTDIR="$work_dir/package" cmake --install "$work_dir/build"
 
 manifest="$work_dir/build/install_manifest.txt"
 load_install_manifest "$manifest"
-for path in "${install_paths[@]}"; do
-    [[ -f "$work_dir/package$path" ]] || fail "Staged file is missing: $path"
-done
+validate_staged_package "$work_dir/package" "$repo_dir/data/inline-theme"
 
 if $user_install; then
     # An absolute Exec path lets Plasma launch the app even if ~/.local/bin is outside PATH.
@@ -64,18 +62,36 @@ EOF
 fi
 
 select_admin_command
-# Record the files first so the uninstaller can recover an interrupted install.
-"${admin[@]}" install -Dm644 -- "$manifest" "$install_manifest"
-for path in "${install_paths[@]}"; do
+lock_installation
+current_paths=("${install_paths[@]}")
+previous_paths=()
+if [[ -e $install_manifest || -L $install_manifest ]]; then
+    load_install_manifest "$install_manifest"
+    previous_paths=("${install_paths[@]}")
+fi
+# Keep both inventories until the upgrade finishes so either script can recover an interruption.
+printf '%s\n' "${current_paths[@]}" "${previous_paths[@]}" | sort -u > "$work_dir/pending-manifest"
+record_install_manifest "$work_dir/pending-manifest"
+declare -A current_targets=()
+for path in "${current_paths[@]}"; do
     mode=0644
     if [[ $path == /usr/bin/slimoji ]]; then
         mode=0755
     fi
-    "${admin[@]}" install -D -m "$mode" -- "$work_dir/package$path" "$(installed_path "$path")"
+    target=$(installed_path "$path")
+    "${admin[@]}" install -D -m "$mode" -- "$work_dir/package$path" "$target"
+    current_targets["$target"]=1
 done
 if $user_install; then
     install -Dm644 -- "$work_dir/plasma-env.sh" "$launcher_environment"
 fi
+for path in "${previous_paths[@]}"; do
+    target=$(installed_path "$path")
+    if [[ ! -v 'current_targets[$target]' ]]; then
+        "${admin[@]}" rm -f -- "$target"
+    fi
+done
+record_install_manifest "$manifest"
 
 printf 'Installed Slimoji in %s.\n' "$install_location"
 if [[ -z $destination ]]; then

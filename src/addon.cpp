@@ -361,9 +361,7 @@ private:
     FCITX_OBJECT_VTABLE_METHOD(setInlinePreferences, "SetInlinePreferences", "sbbbas", "s");
     FCITX_OBJECT_VTABLE_METHOD(openInlinePicker, "OpenInlinePicker", "", "b");
 
-    std::vector<Entry> find(const std::string &query, size_t limit) {
-        if (query.size() > maxQuery * 4)
-            return {};
+    void loadCatalog() {
         if (catalog_.empty()) {
             if (auto *module = instance_->addonManager().addon("emoji", true)) {
                 module->call<IEmoji::prefix>("en", "", true,
@@ -374,6 +372,24 @@ private:
                     });
             }
         }
+    }
+
+    const std::string *exactMatch(const std::string &name) {
+        if (name.empty())
+            return nullptr;
+        if (const auto custom = snippets_.find(name); custom != snippets_.end())
+            return &custom->second;
+        if (const auto entry = std::ranges::find(common, name, &Entry::name); entry != common.end())
+            return &entry->text;
+        loadCatalog();
+        const auto entry = std::ranges::find(catalog_, name, &Entry::name);
+        return entry == catalog_.end() ? nullptr : &entry->text;
+    }
+
+    std::vector<Entry> find(const std::string &query, size_t limit) {
+        if (query.size() > maxQuery * 4)
+            return {};
+        loadCatalog();
 
         const auto key = searchKey(query);
         std::array<std::vector<const Entry *>, 4> ranked;
@@ -507,12 +523,10 @@ private:
         } else if (!modified &&
                    Key::keySymToUnicode(symbol) ==
                        static_cast<unsigned char>(composition->delimiter)) {
-            const auto results = composition->query.empty() ? std::vector<Entry>{}
-                                                             : find(composition->query, 1);
-            if (results.empty() || results.front().name != searchKey(composition->query))
-                accept(context, composition->prefix + composition->query + composition->delimiter);
+            if (const auto *text = exactMatch(searchKey(composition->query)))
+                accept(context, *text);
             else
-                accept(context, results.front().text);
+                accept(context, composition->prefix + composition->query + composition->delimiter);
         } else if (const auto character = Key::keySymToUnicode(symbol);
                    !modified && queryCharacter(character) && composition->query.size() < maxQuery) {
             composition->query += static_cast<char>(character);
