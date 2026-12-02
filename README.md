@@ -1,4 +1,4 @@
-<h1 align="center">Slimoji</h1>
+<h1 align="center">/slɪˈmoʊdʒi/</h1>
 
 <p align="center">
   <strong>Emoji, symbols, and text shortcuts as you type</strong><br>
@@ -16,34 +16,21 @@
 
 <p align="center">
   <img src="docs/screenshots/desktop-picker.gif" width="580" alt="The Slimoji picker updates its emoji suggestions as heart, fire, and rocket are typed">
-  <br>
-  <a href="docs/screenshots/desktop-picker.png">Static preview</a>
 </p>
 
 ## Get started
 
-Slimoji builds from source. You’ll need **KDE Plasma on Wayland**, **Fcitx 5**, and the build dependencies below. The per-user installer doesn’t need sudo.
+Slimoji builds from source for **KDE Plasma on Wayland**.
 
-<details>
-<summary>Build dependencies</summary>
-
-On Arch Linux, install Git, the build tools, and the desktop and input-method packages:
-
-```sh
-sudo pacman -S --needed git base-devel cmake qt6-base qt6-wayland kglobalaccel kdbusaddons kwindowsystem fcitx5 fcitx5-configtool fcitx5-qt
-```
-
-On other distributions, install Git, Bash, `flock` (from util-linux), a C++20 compiler, CMake 3.22+, Qt 6.5+ with Widgets and D-Bus, KDE Frameworks 6 GlobalAccel, DBusAddons and WindowSystem, and Fcitx 5.1.9+ with development files and the English emoji dictionary. You’ll also need the Fcitx frontend for the apps you want to type in.
-
-</details>
-
-1. Clone the repository and run the user installer:
+1. With Git installed, clone the repository and run the user installer. On Arch Linux and derivatives, `--install-deps` sets up missing packages and may prompt for sudo.
 
    ```sh
    git clone https://github.com/jc-tanedo/slimoji.git
    cd slimoji
-   ./install.sh --user
+   ./install.sh --user --install-deps
    ```
+
+   If you already have the dependencies, run `./install.sh --user` for a no-sudo install. On other distributions, use `./install.sh --help` to see the requirements, then run `./install.sh --user`.
 
 2. In **System Settings → Keyboard → Virtual Keyboard**, select **Fcitx 5**. Keep a **Keyboard** layout in your Fcitx input group. Sign out of Plasma and back in so Fcitx can load the new addon.
 3. Launch **Slimoji** from the app launcher to enable the tray icon and global shortcut. Try typing `:rocket` in a regular text field in Kate and press **Enter**.

@@ -4,13 +4,64 @@ set -euo pipefail
 repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 source "$repo_dir/scripts/install-layout.sh"
 
-if [[ ${1:-} == --help ]]; then
-    printf 'Usage: %s [--user]\nInstall under /usr, or use --user to install for your account without sudo.\nSet DESTDIR to an absolute directory to stage a system installation.\n' "$0"
-    exit 0
+usage() {
+    printf 'Usage: %s [--user] [--install-deps]\n' "$0"
+    cat <<'EOF'
+Install under /usr, or use --user to install for your account without sudo.
+On Arch Linux and derivatives, --install-deps installs missing packages with
+pacman before building. It uses sudo when packages are missing and you are
+not root. Omit it if the dependencies are already available.
+Set DESTDIR to an absolute directory to stage a system installation.
+
+For manual dependency setup, use Bash, flock (util-linux), a C++20 compiler,
+CMake 3.22+, Qt 6.5+ with Widgets and D-Bus, KDE Frameworks 6 GlobalAccel,
+DBusAddons and WindowSystem, and Fcitx 5.1.9+ with development files, the input
+frontend for your apps, and the English emoji dictionary.
+EOF
+}
+
+install_dependencies() {
+    [[ -f /etc/arch-release ]] && command -v pacman >/dev/null ||
+        fail "Automatic dependency installation is available on Arch Linux and derivatives. Run $0 --help for manual requirements."
+    local -a packages=(
+        base-devel cmake util-linux qt6-base qt6-wayland
+        kglobalaccel kdbusaddons kwindowsystem fcitx5 fcitx5-configtool fcitx5-qt
+    )
+    local package
+    local -a missing=()
+    for package in "${packages[@]}"; do
+        if ! pacman -Q "$package" >/dev/null 2>&1; then
+            missing+=("$package")
+        fi
+    done
+    if [[ ${#missing[@]} -eq 0 ]]; then
+        printf 'Slimoji dependencies are already installed.\n'
+        return
+    fi
+    local -a admin=()
+    if [[ $EUID -ne 0 ]]; then
+        command -v sudo >/dev/null || fail "Installing missing dependencies requires sudo or root."
+        admin=(sudo)
+    fi
+    "${admin[@]}" pacman -S --needed "${missing[@]}"
+}
+
+mode=
+with_dependencies=false
+for argument in "$@"; do
+    case "$argument" in
+        --user) mode=--user ;;
+        --install-deps) with_dependencies=true ;;
+        --help) usage; exit 0 ;;
+        *) fail "Unexpected argument: $argument. Run $0 --help for usage." ;;
+    esac
+done
+resolve_destination "$mode"
+if $with_dependencies; then
+    [[ -z $destination ]] || fail "Install dependencies separately before staging with DESTDIR."
+    install_dependencies
 fi
-[[ $# -eq 0 || ( $# -eq 1 && $1 == --user ) ]] || fail "Unexpected argument. Run $0 --help for usage."
-resolve_destination "${1:-}"
-command -v cmake >/dev/null || fail "CMake is required to build Slimoji. See README.md for dependencies."
+command -v cmake >/dev/null || fail "CMake is required to build Slimoji. Run $0 --help for dependency setup."
 
 work_dir=$(mktemp -d)
 trap 'rm -rf -- "$work_dir"' EXIT
