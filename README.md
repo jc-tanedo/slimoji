@@ -42,6 +42,14 @@ Slimoji builds from source for **KDE Plasma on Wayland**.
 
 3. Launch **Slimoji** from the app launcher to enable the tray icon and global shortcut. Try typing `:rocket` in a regular text field in Kate and press **Enter**.
 
+4. **Optional.** Apply the Slimoji theme to Fcitx’s inline suggestions:
+
+   ```sh
+   ./scripts/apply-fcitx-theme.sh
+   ```
+
+   This applies **Slimoji Command Menu** to both light and dark modes across Fcitx input methods, including Mozc. To switch themes later, open **Fcitx Configuration → Addons → Classic User Interface**.
+
 ## Use Slimoji
 
 - **Insert as you type.** Type `:` and a name, use **↑** or **↓** to select a suggestion, then press **Enter** or **Tab**. Press **Esc** to keep what you typed. Typing an exact shortcut with a closing colon, like `:rocket:`, also inserts it.
@@ -74,28 +82,6 @@ If it works in Kate but fails in another app, check **Preferences → Inline exc
 
 </details>
 
-<details>
-<summary>Use inline completion in ChatGPT or Codex on XWayland</summary>
-
-The launcher requires the Linux desktop client’s `chatgpt` command and the GTK 3 Fcitx frontend. On Arch, the frontend is available as `fcitx5-gtk`. In Slimoji’s **Preferences**, turn off **AI agent apps and harnesses** if you want inline suggestions in these apps.
-
-Fully quit ChatGPT or Codex, then run this from the Slimoji checkout:
-
-```sh
-./scripts/codex-xwayland.sh
-```
-
-For a user-local GTK module, the launcher also reads `immodules.cache` from `${XDG_DATA_HOME:-$HOME/.local/share}/slimoji/gtk3` and loads its libraries from the `lib` subdirectory.
-
-</details>
-
-<details>
-<summary>Use the Slimoji theme for inline suggestions</summary>
-
-In **Fcitx Configuration → Addons → Classic User Interface**, select **Slimoji Command Menu** for both the regular and dark themes. Fcitx shares this theme across input methods, including Mozc.
-
-</details>
-
 ## Update or uninstall
 
 To update a user install, quit Slimoji from its tray menu, then run these commands from your checkout. Launch Slimoji again after the refresh succeeds.
@@ -106,7 +92,7 @@ git pull --ff-only
 ./scripts/reload-fcitx.sh
 ```
 
-To uninstall, quit Slimoji, run `./uninstall.sh --user`, then sign out and back in. Your snippets and preferences are kept.
+To uninstall, quit Slimoji and run `./uninstall.sh --user`. When asked whether to delete your saved snippets, inline preferences, and picker shortcut, press **Enter** to keep them or type **y** to delete them. Use `./uninstall.sh --user --preserve-preferences` to keep them without a prompt. Sign out and back in to unload the addon.
 
 <details>
 <summary>System-wide install and configuration paths</summary>
