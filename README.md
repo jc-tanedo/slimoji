@@ -15,7 +15,9 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/desktop-picker.png" width="580" alt="Slimoji’s desktop picker showing emoji results for heart">
+  <img src="docs/screenshots/desktop-picker.gif" width="580" alt="The Slimoji picker updates its emoji suggestions as heart, fire, and rocket are typed">
+  <br>
+  <a href="docs/screenshots/desktop-picker.png">Static preview</a>
 </p>
 
 ## Get started
